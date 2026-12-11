@@ -14,8 +14,9 @@ PUT IT ONLINE (pick one)
 INSTALL IT ON A PHONE
   Android (Chrome): open the address → menu ⋮ → "Install app" (or "Add to home screen" → Install).
   iPhone (Safari): open the address → Share → "Add to Home Screen".
-  It opens full screen with its own icon, works offline, and keeps playing in the
-  background (turn that off in the pause menu).
+  It opens full screen with its own icon and works offline. When you switch apps or
+  lock the phone it fades out and pauses, then carries on when you come back
+  ("keep playing in background" in the pause menu is experimental and stutters on Android).
 
 UPDATING
   Replace index.html with the new version (re-drag the folder on Netlify, or upload to GitHub).

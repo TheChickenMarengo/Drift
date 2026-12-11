@@ -2351,12 +2351,12 @@ function voiceSpec0(p){
 const MLIVE={space:()=>clamp(MAN.m.space+(S.eff.space-S.base.space)),echo:()=>clamp(MAN.m.echo+(S.eff.echo-S.base.echo)),drift:()=>clamp(MAN.m.drift+(S.eff.drift-S.base.drift)),drive:()=>clamp(MAN.m.drive+(tapeAmt()-.04)*.8)};
 const MSPEC=[['SPACE','space',.5],['ECHO','echo',.5],['DRIFT','drift',.25],['DRIVE','drive',.2],['SAT','sat',0]].map(([l,k,d])=>({l,live:MLIVE[k],get:()=>MAN.m[k],set:v=>{MAN.m[k]=v;manSave();},show:()=>f10(MAN.m[k]),def:d}));
 function buildFaders(el,spec){el.innerHTML='';el._spec=spec;spec.forEach((f,i)=>{const d=document.createElement('div');d.className='fd';d.innerHTML=`<b>${f.sl?`<span class="lfl">${f.l}</span><span class="lsh">${f.sl}</span>`:f.l}</b><div class="ft">${f.live?'<i class="fg"></i>':''}${f.meter?'<span class="lm"><i></i></span>':''}<i class="fc${f.red?' red':''}${f.lv?' lv':''}"></i></div><s></s>`;el.appendChild(d);f.el=d;f.tp=null;f.gt=null;f.ch=0;f.hz=document.body.classList.contains('imm')&&(el.id==='vF'||el.id==='mF'||el.id==='arpF');
-  const tr=d.querySelector('.ft');let y0=0,v0=0,acc=0;const P=e=>f.hz?e.clientX:-e.clientY,Q=e=>f.hz?e.clientY:e.clientX;
-  tr.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();tr.setPointerCapture(e.pointerId);d.classList.add('drag');y0=P(e);tr._py=P(e);tr._ly=P(e);tr._xd=Q(e);tr._snap=0;
-    {const nw=performance.now();if(f.def!=null&&nw-(tr._dt||0)<320&&Math.abs(P(e)-(tr._dy||0))<24){tr._dt=0;f.set(f.def);acc=f.def;v0=acc;paintF(f);try{navigator.vibrate&&navigator.vibrate(10);}catch(e2){}return;}tr._dt=nw;tr._dy=P(e);}
-    const r=tr.getBoundingClientRect();acc=f.n?f.get():f.get();
+  const tr=d.querySelector('.ft');let acc=0;const P=e=>f.hz?e.clientX:-e.clientY,Q=e=>f.hz?e.clientY:e.clientX;
+  tr.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();tr.setPointerCapture(e.pointerId);d.classList.add('drag');tr._py=P(e);tr._ly=P(e);tr._xd=Q(e);tr._snap=0;
+    {const nw=performance.now();if(f.def!=null&&nw-(tr._dt||0)<320&&Math.abs(P(e)-(tr._dy||0))<24){tr._dt=0;f.set(f.def);acc=f.def;paintF(f);try{navigator.vibrate&&navigator.vibrate(10);}catch(e2){}return;}tr._dt=nw;tr._dy=P(e);}
+    const r=tr.getBoundingClientRect();acc=f.get();
     // tapping on the track (not near the cap) jumps there
-    const at=clamp(f.hz?(e.clientX-r.left)/r.width:1-(e.clientY-r.top)/r.height),cur=f.get();if(Math.abs(at-cur)>.18){acc=at;f.set(at);}v0=acc;});
+    const at=clamp(f.hz?(e.clientX-r.left)/r.width:1-(e.clientY-r.top)/r.height),cur=f.get();if(Math.abs(at-cur)>.18){acc=at;f.set(at);}});
   tr.addEventListener('pointermove',e=>{if(!d.classList.contains('drag'))return;const r=tr.getBoundingClientRect();const p=P(e),sp=Math.abs(p-(tr._ly??p));tr._ly=p;const prev=acc;const dp=p-(tr._py??p);tr._py=p;const fine=Math.abs(Q(e)-(tr._xd??Q(e)))>56?.25:1;acc=clamp(acc+dp/Math.max((f.hz?r.width:r.height)-(f.ch||15),36)*fine);
     let out=acc;if(f.def!=null&&!f.n&&Math.abs(acc-f.def)<.025){out=f.def;if(!tr._snap){tr._snap=1;try{navigator.vibrate&&navigator.vibrate(6);}catch(e2){}}}else tr._snap=0;
     if(e.isTrusted&&tr.hasPointerCapture&&tr.hasPointerCapture(e.pointerId)&&Math.abs(acc-prev)>.002)uiFader(tr,sp/14);f.set(out);if(f.n)f.vis=out;paintF(f);});
@@ -3473,7 +3473,7 @@ function tribeTick(dt){const rate=tribeRate();if(rate===0)for(const b of TRIBES.
     if(s===0||s===3||s===4)frameDrum((s===0?.14:.08)*v,pn,0,true);else if(Math.random()<(g?.75:.35))frameDrum(.04*v,pn,0,false);if(g&&(s===2||s===6))frameDrum(.06*v,-pn,.31,true);
     if(s===0&&Math.random()<.6)breath(deg(cd,0),.03*v,pn-.2,0,4.5);if(s===4&&Math.random()<.4)breath(deg(cd+4,0),.024*v,pn+.2,0,3.5);if(g&&s===2)breath(deg(cd+2,0),.02*v,-pn,0,3);
     if(Math.random()<(g?.14:.06))breath(deg(cd+pick([0,2,4,7]),2),.02*v,pn,0,1.2);
-    if(TRIBES.join&&nb){const tn=nb.tune[s];if(S.on.keys&&s!==1&&s!==5)onBus(A.keysBus,()=>voiceFor(curKeyVoice(),deg(cd+tn,1),.06,pn*.5));if(S.on.air&&(s===0||s===4))bassPlay(bassM(deg(cd,-1)),.8,1.1);}}}}
+    if(TRIBES.join&&nb){const tn=nb.tune[s];if(S.on.keys&&s!==1&&s!==5)onBus(A.keysBus,()=>voiceFor(curKeyVoice(),deg(cd+tn,1),.06,pn*.5));}}}}
 // standing stones ring when you brush past them
 function stonesTick(dt){{const hk=K(tX(),tY());if(TRIBES.paint.has(hk)){if(!TRIBES.pSeen){TRIBES.pSeen=true;toast('CAVE · PAINTINGS ON THE WALLS');if(A&&!S.killed)breath(deg(chordDeg(),1),.03,0,0,3);}}else TRIBES.pSeen=false;}
   if(!TRIBES.stones.length||!A||S.killed)return;const sp=Math.hypot(P.vx,P.vy);for(const g of TRIBES.stones){if(Math.hypot(g.x-P.x,g.y-P.y)>T*4)continue;g.st.forEach((s0,i)=>{s0.cd=Math.max(0,s0.cd-dt);if(s0.cd>0||sp<3||Math.hypot(s0.x-P.x,s0.y-P.y)>4)return;s0.cd=2.5;s0.flash=1;lowBell(deg(chordDeg()+[0,2,4,7,9,4,2,0][i%8],0),.05,panOf(s0.x/T));rings.push({x:s0.x,y:s0.y-2,r:1,max:10,c:'#cfe0ff'});});}}
@@ -4976,7 +4976,7 @@ function drawCards(c){if(CARD.t<=0)return;const a=clamp(CARD.t*2),sc=CARD.kind==
   {const t2=scaleName(),sp=m.s.map(v=>(keyPc()+v)%12),w=ptw(t2)+10+sp.length*4,x0=Math.round(MW/2-w/2),y0=T+2,col=NOTECOL[keyPc()];c.globalAlpha=a*.55;c.fillStyle='#000';c.fillRect(x0,y0,w,9);c.globalAlpha=a*.85;c.fillStyle=col;c.fillRect(x0,y0+8,w,.5);
     ptxt(c,t2,x0+4,y0+4.5,'#e8e8e0');let xx=x0+ptw(t2)+7;for(const pc of sp){c.fillStyle=NOTECOL[pc];c.fillRect(xx,y0+3.5,2,pc===keyPc()?3:2);xx+=4;}c.globalAlpha=1;}}
 function drawTop(t){const y=9;
-  if(S.focusT>0){const p=PARTS.find(q=>q.id===S.focus);pcirc(c,13,y,3,S.on[p.id]?p.col:'#333');const w=ptxt(c,p.name,19,y,WHITE);ptxt(c,S.on[p.id]?setName(p.id):'OFF',23+w,y,'#8d8c86');}
+  if(S.focusT>0&&PARTS.some(q=>q.id===S.focus)){const p=PARTS.find(q=>q.id===S.focus);pcirc(c,13,y,3,S.on[p.id]?p.col:'#333');const w=ptxt(c,p.name,19,y,WHITE);ptxt(c,S.on[p.id]?setName(p.id):'OFF',23+w,y,'#8d8c86');}
   else{PARTS.forEach((p,i)=>{c.fillStyle=S.on[p.id]?p.col:'#333';c.fillRect(10+i*5,y-2,4,4);if(p.id===S.focus){c.fillStyle=WHITE;c.fillRect(10+i*5,y+3,4,1);}});ptxt(c,PARTS.filter(p=>S.on[p.id]).length+'/4',32,y,WHITE);ptxt(c,scaleShort(),48,y,ruleIs('SCALE')?WHITE:'#8d8c86');}
   {const ci=chordInfo(),fl=CHD.flash>0;if(fl){c.fillStyle=NOTECOL[ci.root];c.fillRect(10,13,2,6);}ptxt(c,ci.text,fl?14:10,16,fl?WHITE:'#6d6c66');}
   let xx=94;for(const k of Object.keys(FX)){const f=FX[k];if(!(S.fx[f.id]>0))continue;const off=S.fxOff[f.id];c.globalAlpha=off?.3:1;pcirc(c,xx,y,3,f.col);if(f.L)ptxt(c,f.L,xx+1,y,'#000','center');
@@ -5327,7 +5327,7 @@ try{initSkin();}catch(e){console.error(e);}
 document.querySelectorAll('#bgModeRow [data-bgm]').forEach(b=>{if(b.dataset.bgm==='buffer'&&!bufOK())b.hidden=true;b.addEventListener('click',()=>{ensureAudio();setBgMode(b.dataset.bgm);});});
 document.getElementById('diagBtn').addEventListener('click',()=>{const p=document.getElementById('diagPre');diagShow(p.hidden);});
 document.getElementById('diagClr').addEventListener('click',()=>{DIAG.log=[];dsave();diagShow(true);});
-document.getElementById('diagCopy').addEventListener('click',()=>{const t='Drift v182 audio log\n'+navigator.userAgent+'\n'+DIAG.log.join('\n');const ok=()=>toast('LOG COPIED'),no=()=>{diagShow(true);const r=document.createRange();r.selectNodeContents(document.getElementById('diagPre'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r);toast('LOG SELECTED · COPY IT');};try{navigator.clipboard.writeText(t).then(ok,no);}catch(e){no();}});
+document.getElementById('diagCopy').addEventListener('click',()=>{const t='Drift v183 audio log\n'+navigator.userAgent+'\n'+DIAG.log.join('\n');const ok=()=>toast('LOG COPIED'),no=()=>{diagShow(true);const r=document.createRange();r.selectNodeContents(document.getElementById('diagPre'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r);toast('LOG SELECTED · COPY IT');};try{navigator.clipboard.writeText(t).then(ok,no);}catch(e){no();}});
 document.getElementById('devWhale').addEventListener('click',()=>{ensureAudio();devWhale(false);});document.getElementById('devBlue').addEventListener('click',()=>{ensureAudio();devWhale(true);});
 document.getElementById('devQuake').addEventListener('click',()=>{ensureAudio();if(!DIS.cur)startQuake();});
 document.getElementById('octDn').addEventListener('click',()=>{ensureAudio();octStep(-1);});
