@@ -169,6 +169,7 @@ body.tv::before,body.tv::after{display:none!important;}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <style id="consoleSkin">
+#pause .wsize[hidden]{display:none}
 /* ============ CONSOLE SKIN: a 70s synth panel. Light = cream panel with dark print; dark = black panel with gold print ============ */
 body{--cp-page:#d6cfbd;--cp-bg:#ece6d6;--cp-ink:#3a2a14;--cp-mute:#7a6a4e;--cp-line:#8a6a30;--cp-cap:#f6f1e4;--cp-capsh:#a89c80;--cp-capin:#d8d0bc;--cp-slot:#2a2218;--cp-val:#7a3a10;--cp-led:#ff3a1a;--cp-ledoff:#5a3a2a;--cp-well:#1a1612;}
 body.dark{--cp-page:#0b0a09;--cp-bg:#141210;--cp-ink:#e8b04a;--cp-mute:#b89a62;--cp-line:#c8963a;--cp-cap:#ece6d4;--cp-capsh:#8a8270;--cp-capin:#cfc8b2;--cp-slot:#050505;--cp-val:#f4d48a;--cp-led:#ff3a1a;--cp-ledoff:#3a1a10;--cp-well:#0a0908;}
@@ -613,7 +614,7 @@ html body.imm #immDpad .bpmBox i{display:none;}
   <div class="wsize" id="freshRow"><span>this world</span><button id="worldFresh">fresh start</button></div>
 </section>
 <section class="pSec"><h3>Play</h3><div class="pRow"><button class="pill" id="sleep">sleep</button></div>
-  <div class="wsize" id="bgRow"><span>keep playing in background · experimental, stutters on android</span><button data-bg="1">on</button><button data-bg="0">off</button></div><div class="wsize" id="bgModeRow"><span>background sound</span><button data-bgm="buffer">buffered</button><button data-bgm="stream">stream</button><button data-bgm="direct">direct</button></div><div class="wsize" id="tvRow"><span>tv view · full-screen world for casting</span><button id="tvGo">start</button></div></section>
+  <div class="wsize" id="bgRow"><span>keep playing in background · experimental, stutters on android</span><button data-bg="1">on</button><button data-bg="0">off</button></div><div class="wsize" id="bgModeRow"><span>background sound</span><button data-bgm="buffer">buffered</button><button data-bgm="stream">stream</button><button data-bgm="direct">direct</button></div><div class="wsize" id="bufRow" hidden><span>sound buffer</span><button data-buf="40">low lag</button><button data-buf="150">steady</button><button data-buf="250">extra steady</button></div><div class="wsize" id="tvRow"><span>tv view · full-screen world for casting</span><button id="tvGo">start</button></div><div class="wsize" id="quitRow" hidden><span>close drift</span><button id="quitGo">quit</button></div></section>
 <section class="pSec"><h3>Display</h3><div class="pRow"><button class="tb" id="fsBtn" aria-label="full screen">⛶ full screen</button><button class="tb" id="crtBtn" aria-label="CRT glass on or off">▢ crt glass</button><button class="tb" id="themeBtn" aria-label="dark or light skin">◐ dark</button></div></section>
 <details class="pSec" id="pHelp"><summary>How to play</summary>
   <div class="guide">
@@ -653,6 +654,8 @@ html body.imm #immDpad .bpmBox i{display:none;}
 <script>
 (()=>{
 "use strict";
+// Android app: the app adds window.DriftHost before the page loads (see the ANDROID APP HOOK block at the end)
+const NATIVE=!!window.DriftHost;
 /* ============================== CONSTANTS ============================== */
 const T=10,MX=10,MY=20;let COLS=128,ROWS=96,AF=1,LF=1;let VC=20,VR=14,MW=VC*T,MH=VR*T,VW=220,VH=168;
 const BLUE='#3d6bff',GREEN='#2fbf5b',WHITE='#f2f2ee',ORANGE='#ff5a1f',RED='#ff3b30',YEL='#ffd23f',LBLUE='#8fd3ff',PINK='#ff7ac8',LIME='#b6e34a';
@@ -852,7 +855,7 @@ function tanhCurve0(dr){const n=1024,c=new Float32Array(n);for(let i=0;i<n;i++){
 const _cc={};function crushCurve(steps){if(_cc[steps])return _cc[steps];const n=2048,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.round(x*steps)/steps;}return _cc[steps]=c;}
 
 function initAudio(){
-  const AC=window.AudioContext||window.webkitAudioContext,ctx=(()=>{try{return new AC({latencyHint:'playback'});}catch(e){return new AC();}})(),t0=ctx.currentTime;
+  const AC=window.AudioContext||window.webkitAudioContext,ctx=(()=>{try{if(NATIVE){try{return new AC({latencyHint:(+DriftHost.bufferMs()||150)/1000});}catch(e2){}}return new AC({latencyHint:'playback'});}catch(e){return new AC();}})(),t0=ctx.currentTime;
   const g=v=>{const n=ctx.createGain();n.gain.value=v;return n;};
   const bq=(type,f,q=.7)=>{const n=ctx.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=q;return n;};
   const osc=(type,f)=>{const o=ctx.createOscillator();o.type=type;o.frequency.value=f;if(typeof A!=='undefined'&&A&&curBus===A.keysBus){const k=keyLen();if(k>1){const st=o.stop.bind(o),n0=ctx.currentTime;o.stop=w=>st(n0+Math.max(0,(w||0)-n0)*k);}}return o;};
@@ -873,7 +876,7 @@ function initAudio(){
   const msDry=g(1),msPre=g(1),msShaper=ctx.createWaveShaper(),msBump=bq('lowshelf',100,.7),msLP=bq('lowpass',12000,.5),msWet=g(0),msHiss=src(noiseBuf(ctx,3.1)),msHissHP=bq('highpass',2500),msHissG=g(.004);
   {const c=new Float32Array(1024),k=1.6,b=.12;let m=0;for(let i=0;i<1024;i++){const x=i/1023*2-1;c[i]=Math.tanh(k*(x+b))-Math.tanh(k*b);m=Math.max(m,Math.abs(c[i]));}for(let i=0;i<1024;i++)c[i]/=m;msShaper.curve=c;}msShaper.oversample='none';
   outG.connect(msDry);msDry.connect(comp);outG.connect(msPre);msPre.connect(msShaper);msShaper.connect(msBump);msBump.connect(msLP);msLP.connect(msWet);msWet.connect(comp);
-  msHiss.connect(msHissHP);msHissHP.connect(msHissG);msHissG.connect(msWet);msHiss.start();comp.connect(lim);lim.connect(ana);ana.connect(ctx.destination);
+  msHiss.connect(msHissHP);msHissHP.connect(msHissG);msHissG.connect(msWet);msHiss.start();comp.connect(lim);const duckG=g(1);if(NATIVE){lim.connect(duckG);duckG.connect(ana);}else lim.connect(ana);ana.connect(ctx.destination);
   const split=ctx.createChannelSplitter(2),anaL=ctx.createAnalyser(),anaR=ctx.createAnalyser();anaL.fftSize=anaR.fftSize=1024;outG.connect(split);split.connect(anaL,0);split.connect(anaR,1);
   const dry=g(.8);dry.connect(mix);
   const revIn=g(1),revHP=bq('highpass',300),conv=ctx.createConvolver(),revOut=g(.6);conv.buffer=makeIR(ctx,MOBILE?2:3,2);revIn.connect(revHP);revHP.connect(conv);conv.connect(revOut);revOut.connect(mix);const grainRev=g(.35);grainBus.connect(grainRev);grainRev.connect(revIn);
@@ -920,7 +923,7 @@ function initAudio(){
   const rubble=clickBuf(ctx,1.2,.01,70);
   // shō + rain
   const rainBuf=clickBuf(ctx,4.3,.004,60);
-  A={ctx,msDry,msPre,msWet,msBump,msLP,master,outG,bassBus,bassLP,bassPre,bassPost,bassRev,bassDel,evBus,evRev,keysRev,ambDry,ambDel,kPost,kDel,tapeD,humMk,actLP,actG,grainBus,humDuck,padPump,keysF,airF,ffH,ffP,ffT0,rainBuf,src,layers:{},tapePre,tapePost,padDry,padWet,ana,anaL,anaR,dry,revIn,revOut,delIn,dL,dR,fbA,fbB,lpA,lpB,satPre,satPost,dmodG,dwbG,padF,padBus,padDel,padRev,lfo1G,lfo1,lfo2,lfo2G,lfo2I,bloomBus,
+  A={ctx,duckG,msDry,msPre,msWet,msBump,msLP,master,outG,bassBus,bassLP,bassPre,bassPost,bassRev,bassDel,evBus,evRev,keysRev,ambDry,ambDel,kPost,kDel,tapeD,humMk,actLP,actG,grainBus,humDuck,padPump,keysF,airF,ffH,ffP,ffT0,rainBuf,src,layers:{},tapePre,tapePost,padDry,padWet,ana,anaL,anaR,dry,revIn,revOut,delIn,dL,dR,fbA,fbB,lpA,lpB,satPre,satPost,dmodG,dwbG,padF,padBus,padDel,padRev,lfo1G,lfo1,lfo2,lfo2G,lfo2I,bloomBus,
      humBus,humF,humO,humSub,humSubG,airWide,humBody,humBodyLv,humBodyF,humFLG,humW,humWI,humLfo,noteBus,noteDel,keysBus,keysEcho,chIn,crush,airBus,windG,nzBP,wvG,crG,bkG,bkBP,rubble,wowG,flG,flG2,wbG,wbAmp,hsG,tapeLP,tapeOut,nzBuf,
      g,bq,osc,pan,padVoices:[],voices:0};
   setChord();setHum();setHumTimbre();
@@ -1149,7 +1152,7 @@ function applyAudio2(){const t=A.ctx.currentTime,e=S.eff,fx=S.fxAmt,on=S.on,ex=e
   // cities: rumble, buzz, grit and a resonant edge; towns soften things in updateParams
   layer('city',S.city>.02?S.city*.9*(.2+.8*MODK())*(1-.75*(S.club||0)):0);A.padF.Q.setTargetAtTime(Math.max(.6,padSet().q||0)+S.city*1.2,t,.8);
   const airT=0,tk=1-.6*W.fm-.85*W.chip-.5*W.gran,td=1+(S.city*2.4+fx.wow*2.6+airT+WXM.storm*1.3)*tk;A.tapePre.gain.setTargetAtTime(td,t,.8);A.tapePost.gain.setTargetAtTime(1/(1+(S.city*1.7+fx.wow*1.7+airT*.75+WXM.storm*.9)*tk),t,.8);layer('sho',fx.sho>.01?fx.sho*.9:0);layer('rain',Math.max(fx.rain>.01?fx.rain*.07:0,WX.amt.storm>.02?WX.amt.storm*.06:0,(WX.amt.drizzle||0)>.02?WX.amt.drizzle*.035:0)*(1-.6*SEA.ice));}
-function setKill(v){if(A)_last.delete(A.master.gain);S.killed=v;try{if(navigator.mediaSession)navigator.mediaSession.playbackState=v?'paused':'playing';}catch(e){}document.getElementById('kill').classList.toggle('off',v);document.querySelector('#kill span').textContent=v?'paused':'pause';
+function setKill(v){if(A)_last.delete(A.master.gain);S.killed=v;try{if(NATIVE){if(A)DriftHost.playing(!v);}else if(navigator.mediaSession)navigator.mediaSession.playbackState=v?'paused':'playing';}catch(e){}document.getElementById('kill').classList.toggle('off',v);document.querySelector('#kill span').textContent=v?'paused':'pause';
   try{dlog(v?'pause':'play');bgSync();}catch(e){}
   if(!A)return;const t=A.ctx.currentTime;A.master.gain.cancelScheduledValues(t);A.master.gain.setValueAtTime(A.master.gain.value,t);
   if(v){A.master.gain.linearRampToValueAtTime(0,t+.04);setTimeout(()=>{if(S.killed)A.ctx.suspend().catch(()=>{});},80);}
@@ -1873,14 +1876,15 @@ try{document.fonts&&document.fonts.ready.then(()=>setTimeout(schedFit,50));}catc
 setTimeout(schedFit,0);setTimeout(schedFit,400);
 // full screen button: in portrait it asks the browser for full screen and keeps the portrait layout
 const isPortrait=()=>window.innerHeight>window.innerWidth*.95;
-function browserFS(){const de=document.documentElement,fs=document.fullscreenElement||document.webkitFullscreenElement;try{if(fs){(document.exitFullscreen||document.webkitExitFullscreen).call(document);}else{const rq=de.requestFullscreen||de.webkitRequestFullscreen;if(rq){const pr=rq.call(de,{navigationUI:'hide'});if(pr&&pr.catch)pr.catch(()=>{});}else toast('IPHONE: SHARE · ADD TO HOME SCREEN FOR FULL SCREEN');}}catch(e){}}
+function browserFS(){if(NATIVE)return;// the app is already full screen
+const de=document.documentElement,fs=document.fullscreenElement||document.webkitFullscreenElement;try{if(fs){(document.exitFullscreen||document.webkitExitFullscreen).call(document);}else{const rq=de.requestFullscreen||de.webkitRequestFullscreen;if(rq){const pr=rq.call(de,{navigationUI:'hide'});if(pr&&pr.catch)pr.catch(()=>{});}else toast('IPHONE: SHARE · ADD TO HOME SCREEN FOR FULL SCREEN');}}catch(e){}}
 function immMove(el,to){if(!el)return;IMM.moved.push([el,el.parentNode,el.nextSibling]);to.appendChild(el);}
-function enterImm(auto){if(IMM.on)return;setTimeout(()=>{try{CON.p=null;document.getElementById('mF')._spec=null;const af=document.getElementById('arpF');if(af&&af._spec)buildFaders(af,af._spec);}catch(e){}},50);if(auto!==true)ensureAudio();IMM.on=true;view.style.width='';view.style.height='';IMM.fit=null;svWrap();document.body.classList.add('imm');const $=id=>document.getElementById(id);
+function enterImm(auto){if(IMM.on)return;if(NATIVE)try{DriftHost.orientation('landscape');}catch(e){}setTimeout(()=>{try{CON.p=null;document.getElementById('mF')._spec=null;const af=document.getElementById('arpF');if(af&&af._spec)buildFaders(af,af._spec);}catch(e){}},50);if(auto!==true)ensureAudio();IMM.on=true;view.style.width='';view.style.height='';IMM.fit=null;svWrap();document.body.classList.add('imm');const $=id=>document.getElementById(id);
   immMove($('cpParts'),$('immParts'));immMove($('cpVoice'),$('immVoice'));immMove(document.querySelector('.dpad'),$('immDpad'));immMove($('bpmBox'),$('immDpad'));immMove(document.querySelector('.cpRow'),$('immMaster'));immMove(document.querySelector('.pills'),$('immSmall'));immMove($('tpad'),$('immStick'));
   IMM.fit=null;setView(true);fitImm();setTimeout(()=>{window.dispatchEvent(new Event('resize'));IMM.fit=null;setView(true);fitImm();},60);
   if(IOS&&!STANDALONE&&!IMM.hinted){IMM.hinted=1;setTimeout(()=>toast('IPHONE: SHARE · ADD TO HOME SCREEN FOR TRUE FULL SCREEN'),900);}
   try{const de=document.documentElement,rq=de.requestFullscreen||de.webkitRequestFullscreen;if(rq){const pr=rq.call(de,{navigationUI:'hide'});if(pr&&pr.then)pr.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}).catch(()=>{});}}catch(e){}}
-function exitImm(keepFS){if(!IMM.on)return;setTimeout(()=>{try{CON.p=null;document.getElementById('mF')._spec=null;const af=document.getElementById('arpF');if(af&&af._spec)buildFaders(af,af._spec);}catch(e){}},50);IMM.on=false;document.body.classList.remove('imm');for(let i=IMM.moved.length-1;i>=0;i--){const [el,par,nx]=IMM.moved[i];par.insertBefore(el,nx&&nx.parentNode===par?nx:null);}IMM.moved=[];
+function exitImm(keepFS){if(!IMM.on)return;if(NATIVE&&!(typeof TV!=='undefined'&&TV.on))try{DriftHost.orientation('auto');}catch(e){}setTimeout(()=>{try{CON.p=null;document.getElementById('mF')._spec=null;const af=document.getElementById('arpF');if(af&&af._spec)buildFaders(af,af._spec);}catch(e){}},50);IMM.on=false;document.body.classList.remove('imm');for(let i=IMM.moved.length-1;i>=0;i--){const [el,par,nx]=IMM.moved[i];par.insertBefore(el,nx&&nx.parentNode===par?nx:null);}IMM.moved=[];
   setView(false);setTimeout(()=>{window.dispatchEvent(new Event('resize'));setView(false);schedFit();},60);setTimeout(schedFit,300);if(keepFS!==true){try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(document.webkitFullscreenElement)document.webkitExitFullscreen();}catch(e){}}}
 document.addEventListener('fullscreenchange',()=>{const f=!!document.fullscreenElement;if(!f&&IMM.fsWas&&IMM.on)exitImm();IMM.fsWas=f;});
 window.addEventListener('resize',()=>{if(IMM.on)setTimeout(()=>resize(),30);});
@@ -3646,7 +3650,7 @@ function drawWild(c,t,x0,y0,x1,y1){const na=nightAmt();
       else{const r=a.rear||0,hh=2.5+r*2.5,gr=a.gAt!=null&&clock-a.gAt<1.1;if(gr){const sh=Math.sin(t*60)*.5;c.translate(sh,0);}c.fillStyle='#4a3020';c.fillRect(sn(x-2.5),sn(y-hh),5-r*1.5,hh);c.fillStyle='#3a2416';c.fillRect(sn(x-2+step*.5),sn(y-.5),1,1);c.fillRect(sn(x+1-step*.5),sn(y-.5),1,1);
         const hx=x+fl*(2-r);c.fillStyle='#5a3a26';c.fillRect(sn(hx-1),sn(y-hh-1),2,1.8);c.fillStyle='#3a2416';c.fillRect(sn(hx-1),sn(y-hh-1.5),.5,.5);c.fillRect(sn(hx+.5),sn(y-hh-1.5),.5,.5);c.fillStyle='#c8a080';c.fillRect(sn(hx+fl*.5),sn(y-hh),.5,.5);if(gr){c.fillStyle='#b8303a';c.fillRect(sn(hx+fl*.6-.25),sn(y-hh+.4),1,.8);c.fillStyle='#f2f2ea';c.fillRect(sn(hx+fl*.6-.25),sn(y-hh+.4),.5,.3);}}c.restore();}}
   for(const g of WILD.geese){for(let i=0;i<g.n;i++){const row=Math.ceil(i/2),side=i%2?1:-1,x=g.x-g.dir*row*4,y=g.y+(i?side*row*2.2:0),w=Math.sin(t*7+i)>0;c.fillStyle='#2a2a30';c.fillRect(sn(x-1),sn(y),2,.5);c.fillRect(sn(x-1.5),sn(y+(w?-.5:.5)),.5,.5);c.fillRect(sn(x+1),sn(y+(w?-.5:.5)),.5,.5);c.fillStyle='#f2f2ea';c.fillRect(sn(x+g.dir*1),sn(y-.5),.5,.5);}}}
-function ageTick(dt){if(AGE.name!==worldName)ageLoad();AGE.t+=dt;CLIM.t+=dt;ageCalc();climCalc();
+function ageTick(dt){if(NATIVE&&AGE.i!==hostMeta.i)hostMeta();if(AGE.name!==worldName)ageLoad();AGE.t+=dt;CLIM.t+=dt;ageCalc();climCalc();
   const per=AGE.len/NAGE;AGE.acc+=dt*420/per;syncModern(false);while(AGE.acc>=1){AGE.acc-=1;ageOp(false);}AGE.sacc+=dt*Math.abs(CLIM.wet)*500/per+dt*(CLIM.orig.size?60/per:0);while(AGE.sacc>=1){AGE.sacc-=1;climOp(false);}
   if(AGE.i!==AGE.last&&AGE.w<.01){AGE.last=AGE.i;HILL.cv=null;const a=AGES[AGE.i];banner(a.t,a.ui);toast(a.t+' · '+a.d);if(A&&!S.killed)unison(1,a.n,true);}
   const cs=CLIM.wet>.45?1:CLIM.wet<-.45?-1:0;if(cs!==CLIM.st){if(cs===1)toast('CLIMATE · WET YEARS · THE LAKES RISE');else if(cs===-1)toast('DROUGHT · THE RIVERS SHRINK');else toast(CLIM.st===1?'CLIMATE · THE WATERS SETTLE':'CLIMATE · THE RAINS RETURN');CLIM.st=cs;HILL.cv=null;}
@@ -4747,7 +4751,7 @@ function resetWorld(name){if(typeof FOG!=='undefined'&&FOG.name!==null)fogSave()
   const info=genWorld(name);try{seedSuburbs();}catch(e){}S.keyIdx=info.key;S.mode=info.mode;S.userScale=false;P.x=info.sx*T+5;P.y=info.sy*T+5;P.vx=6;P.vy=-3;P.trail.length=0;
   clock=0;phaseI=0;seasonI=0;S.chordStep=0;chordT=20;settleT=rnd(12,70);shrineT=rnd(30,160);
   updateCam(0,true);initWalls();seedWorld();ageLoad();setChord();setHum();renderTray(true);toast('WORLD · '+(name||'DRIFT').toUpperCase());
-  document.getElementById('worldIn').value=name;}
+  document.getElementById('worldIn').value=name;if(NATIVE)hostMeta();}
 const RESERVED=['settings','sidebar','customize','upgrade','downloads'];
 function cleanName(v){return String(v||'').toLowerCase().trim().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'').slice(0,24);}
 function goWorld(v){const n=cleanName(v);if(RESERVED.includes(n)||n.startsWith('comment-'))return;try{history.replaceState(null,'',n?'#'+n:location.pathname+location.search);}catch(e){try{location.hash=n;}catch(e2){}}resetWorld(n);}
@@ -5096,12 +5100,12 @@ window.addEventListener('resize',resize);
 
 /* ---- TV VIEW: hide the console, fill the screen with the world, wander on, keep the screen awake. Tap for an EXIT button; Esc also exits. ---- */
 const TV={on:false,wasAuto:false,lock:null,hideT:0};
-function tvWake(){try{if(navigator.wakeLock&&TV.on)navigator.wakeLock.request('screen').then(l=>{TV.lock=l;}).catch(()=>{});}catch(e){}}
-function enterTV(){if(TV.on)return;ensureAudio();TV.on=true;TV.wasAuto=S.auto;if(!S.auto&&!SHOP.open&&!RIDE.on)setWander(true);document.body.classList.add('tv');
+function tvWake(){if(NATIVE)return;try{if(navigator.wakeLock&&TV.on)navigator.wakeLock.request('screen').then(l=>{TV.lock=l;}).catch(()=>{});}catch(e){}}
+function enterTV(){if(TV.on)return;if(NATIVE)try{DriftHost.orientation('landscape');DriftHost.keepScreenOn(true);}catch(e){}ensureAudio();TV.on=true;TV.wasAuto=S.auto;if(!S.auto&&!SHOP.open&&!RIDE.on)setWander(true);document.body.classList.add('tv');
   let b=document.getElementById('tvExit');if(!b){b=document.createElement('button');b.id='tvExit';b.textContent='EXIT TV';document.body.appendChild(b);b.addEventListener('click',e=>{e.stopPropagation();exitTV();});}
   try{const de=document.documentElement,rq=de.requestFullscreen||de.webkitRequestFullscreen;if(rq&&!document.fullscreenElement){const pr=rq.call(de,{navigationUI:'hide'});if(pr&&pr.then)pr.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}setTimeout(()=>window.dispatchEvent(new Event('resize')),300);}).catch(()=>{});}else{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}}catch(e){}
   setTimeout(()=>window.dispatchEvent(new Event('resize')),60);tvWake();toast('TV VIEW · TAP FOR EXIT');}
-function exitTV(){if(!TV.on)return;TV.on=false;document.body.classList.remove('tv');const b=document.getElementById('tvExit');if(b)b.classList.remove('show');if(!TV.wasAuto&&S.auto)setWander(false);
+function exitTV(){if(!TV.on)return;if(NATIVE)try{DriftHost.keepScreenOn(false);if(!IMM.on)DriftHost.orientation('auto');}catch(e){}TV.on=false;document.body.classList.remove('tv');const b=document.getElementById('tvExit');if(b)b.classList.remove('show');if(!TV.wasAuto&&S.auto)setWander(false);
   try{if(TV.lock)TV.lock.release();}catch(e){}TV.lock=null;
   if(!IMM.on){try{screen.orientation.unlock();}catch(e){}}
   if(!IMM.on){try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch(e){}}window.dispatchEvent(new Event('resize'));}
@@ -5132,6 +5136,7 @@ function frameBody(now){const dt=Math.min(.05,(now-last)/1000);last=now;const t=
    phone shows Drift on the lock screen with play/pause/next. ---- */
 const BG={on:true,hidden:false,iv:null,el:null,wasAuto:false,last:0,icon:null,own:false,gN:0,gMax:0,wd:null,wdLast:0,fb:-1};
 BG.on=false;try{if(localStorage.getItem('driftBg2')==='1')BG.on=true;}catch(e){}
+if(NATIVE){BG.on=true;try{if(localStorage.getItem('driftBgApp')==='0')BG.on=false;}catch(e){}}
 /* ---- diagnostic log (pause menu > dev tools > audio log): visibility, page lifecycle, audio context state, output glitches,
    timer gaps. Kept in localStorage so it survives a reload; copy it from the menu and paste it into the chat ---- */
 const DIAG={log:[],saveT:0};
@@ -5164,7 +5169,7 @@ function bufAhead(){try{const b=BG.sb&&BG.sb.buffered;return b&&b.length?b.end(b
 // keep the (muted) player close to live while visible; set ~0.7 s of buffer when handing over
 function bufEdge(tgt){try{const b=BG.sb&&BG.sb.buffered;if(!b||!b.length)return;const end=b.end(b.length-1);if(end-BG.el.currentTime>tgt+.6||end-BG.el.currentTime<tgt*.5)BG.el.currentTime=Math.max(b.start(b.length-1),end-tgt);}catch(e){}}
 // set up once, inside a tap (browsers only let media start from a gesture)
-function bgPrep(){if(!A||BG.el)return;if(!BG.on){bgSession();bgWatch();return;}
+function bgPrep(){if(!A||BG.el)return;if(NATIVE){bgWatch();return;}if(!BG.on){bgSession();bgWatch();return;}
   if(!BG.ctxLog){BG.ctxLog=1;try{const c=A.ctx;dlog('audio start · '+c.sampleRate+' Hz · base '+Math.round((c.baseLatency||0)*1000)+' ms · out '+Math.round((c.outputLatency||0)*1000)+' ms · '+(MOBILE?'mobile':'desktop')+' · '+(['standalone','fullscreen','minimal-ui'].some(m=>matchMedia('(display-mode: '+m+')').matches)?'app':'tab'));
     c.addEventListener('statechange',()=>dlog('ctx '+c.state+(document.hidden?' (hidden)':'')));}catch(e){}}
   try{const el=document.createElement('audio');el.setAttribute('playsinline','');el.style.display='none';
@@ -5213,11 +5218,11 @@ function bgShow(){BG.hidden=false;dlog('→ foreground · ctx '+(A?A.ctx.state:'
   if(BG.autoPaused){BG.autoPaused=false;if(S.killed)setKill(false);}if(A&&!S.killed&&A.ctx.state!=='running')A.ctx.resume().catch(()=>{});bgSession();}
 // phones fire visibilitychange several times when you switch apps or lock; wait for it to settle
 let bgVisT=0;
-document.addEventListener('visibilitychange',()=>{dlog('vis '+(document.hidden?'hidden':'visible'));clearTimeout(bgVisT);bgVisT=setTimeout(()=>{try{if(document.hidden===BG.hidden)return;document.hidden?bgHide():bgShow();}catch(e){}},350);});
+document.addEventListener('visibilitychange',()=>{dlog('vis '+(document.hidden?'hidden':'visible'));clearTimeout(bgVisT);bgVisT=setTimeout(()=>{try{if(NATIVE||document.hidden===BG.hidden)return;document.hidden?bgHide():bgShow();}catch(e){}},350);});
 ['freeze','resume'].forEach(ev=>document.addEventListener(ev,()=>dlog('page '+ev)));
 window.addEventListener('pageshow',e=>dlog('pageshow'+(e.persisted?' (restored)':'')));window.addEventListener('pagehide',()=>{dlog('pagehide');dsave();});
 function bgUI(){document.querySelectorAll('#bgRow [data-bg]').forEach(b=>b.classList.toggle('on',(b.dataset.bg==='1')===BG.on));document.querySelectorAll('#bgModeRow [data-bgm]').forEach(b=>b.classList.toggle('on',b.dataset.bgm===BG.mode));}
-function setBg(on){const was=BG.on;BG.on=on;try{localStorage.setItem('driftBg2',on?'1':'0');}catch(e){}if(A&&was!==on){if(on)bgPrep();else{bgRoute(false);const o=BG.el;BG.el=null;try{if(BG.rec&&BG.rec.state!=='inactive')BG.rec.stop();}catch(e){}BG.rec=null;BG.sb=null;BG.q=[];if(o){BG.own=true;try{o.pause();o.removeAttribute('src');o.srcObject=null;o.load();o.remove();}catch(e){}}}}bgUI();}
+function setBg(on){const was=BG.on;BG.on=on;try{localStorage.setItem(NATIVE?'driftBgApp':'driftBg2',on?'1':'0');}catch(e){}if(NATIVE){bgUI();return;}if(A&&was!==on){if(on)bgPrep();else{bgRoute(false);const o=BG.el;BG.el=null;try{if(BG.rec&&BG.rec.state!=='inactive')BG.rec.stop();}catch(e){}BG.rec=null;BG.sb=null;BG.q=[];if(o){BG.own=true;try{o.pause();o.removeAttribute('src');o.srcObject=null;o.load();o.remove();}catch(e){}}}}bgUI();}
 
 /* ============================== INPUT ============================== */
 document.querySelectorAll('.key').forEach(k=>{const d=k.dataset.dir;let rep=null;
@@ -5257,7 +5262,7 @@ view.addEventListener('pointermove',e=>{if(!sw||e.pointerId!==sw.id)return;const
   tp.addEventListener('pointerdown',e=>{e.preventDefault();ensureAudio();if(SHOP.open)closeShop();id=e.pointerId;tp.setPointerCapture(id);tp.classList.add('active');upd(e);});
   tp.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;upd(e);});
   const end=e=>{if(e.pointerId!==id)return;id=null;P.pad=null;tp.classList.remove('active');home();};tp.addEventListener('pointerup',end);tp.addEventListener('pointercancel',end);}
-function ensureAudio(){if(!A){try{initAudio();if(S.killed)setKill(true);}catch(e){toast('AUDIO UNAVAILABLE');}}if(A&&!BG.el)bgPrep();if(A&&!S.killed&&A.ctx.state!=='running')A.ctx.resume().catch(()=>{});document.getElementById('ov').classList.add('hide');}
+function ensureAudio(){if(!A){try{initAudio();if(S.killed)setKill(true);if(NATIVE)DriftHost.playing(!S.killed);}catch(e){toast('AUDIO UNAVAILABLE');}}if(A&&!BG.el)bgPrep();if(A&&!S.killed&&A.ctx.state!=='running')A.ctx.resume().catch(()=>{});document.getElementById('ov').classList.add('hide');}
 document.getElementById('start').addEventListener('click',()=>{ensureAudio();toast('AWAKE · '+scaleName());});
 
 /* ============================== FIELD GUIDE ============================== */
@@ -5328,7 +5333,7 @@ try{initSkin();}catch(e){console.error(e);}
 document.querySelectorAll('#bgModeRow [data-bgm]').forEach(b=>{if(b.dataset.bgm==='buffer'&&!bufOK())b.hidden=true;b.addEventListener('click',()=>{ensureAudio();setBgMode(b.dataset.bgm);});});
 document.getElementById('diagBtn').addEventListener('click',()=>{const p=document.getElementById('diagPre');diagShow(p.hidden);});
 document.getElementById('diagClr').addEventListener('click',()=>{DIAG.log=[];dsave();diagShow(true);});
-document.getElementById('diagCopy').addEventListener('click',()=>{const t='Drift v183 audio log\n'+navigator.userAgent+'\n'+DIAG.log.join('\n');const ok=()=>toast('LOG COPIED'),no=()=>{diagShow(true);const r=document.createRange();r.selectNodeContents(document.getElementById('diagPre'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r);toast('LOG SELECTED · COPY IT');};try{navigator.clipboard.writeText(t).then(ok,no);}catch(e){no();}});
+document.getElementById('diagCopy').addEventListener('click',()=>{const t='Drift v184 audio log\n'+navigator.userAgent+'\n'+DIAG.log.join('\n');if(NATIVE){try{DriftHost.shareLog(t);}catch(e){}return;}const ok=()=>toast('LOG COPIED'),no=()=>{diagShow(true);const r=document.createRange();r.selectNodeContents(document.getElementById('diagPre'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r);toast('LOG SELECTED · COPY IT');};try{navigator.clipboard.writeText(t).then(ok,no);}catch(e){no();}});
 document.getElementById('devWhale').addEventListener('click',()=>{ensureAudio();devWhale(false);});document.getElementById('devBlue').addEventListener('click',()=>{ensureAudio();devWhale(true);});
 document.getElementById('devQuake').addEventListener('click',()=>{ensureAudio();if(!DIS.cur)startQuake();});
 document.getElementById('octDn').addEventListener('click',()=>{ensureAudio();octStep(-1);});
@@ -5345,6 +5350,42 @@ document.getElementById('worldGo').addEventListener('click',()=>{ensureAudio();g
 document.getElementById('worldIn').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){ensureAudio();goWorld(e.target.value);e.target.blur();}});
 document.getElementById('worldRnd').addEventListener('click',()=>{ensureAudio();const n=pick(WORDS)+'-'+((Math.random()*90+10)|0);document.getElementById('worldIn').value=n;goWorld(n);});
 window.addEventListener('hashchange',()=>{const n=cleanName(decodeURIComponent((location.hash||'').slice(1)));if(n!==worldName)resetWorld(n);});
+/* ==== ANDROID APP HOOK (only when window.DriftHost exists) ====
+   The app (Kotlin) calls DriftApp.* and the game calls DriftHost.*: see docs/superpowers/specs/2026-12-13-android-app-design.md */
+function hostMeta(){hostMeta.i=AGE.i;try{DriftHost.meta(worldName||'',AGES[AGE.i].n.toLowerCase());}catch(e){}}
+if(NATIVE){
+  const ageName=()=>{try{return AGES[AGE.i].n.toLowerCase();}catch(e){return '';}};
+  window.DriftApp={
+    // the app went to the background: keep playing headless (native ticks us), or fade out and pause if background play is off
+    hide(){if(BG.hidden)return;BG.hidden=true;dlog('→ background'+(BG.on?'':' (background play off)')+(S.killed?' (paused)':''));dsave();if(!A)return;
+      if(!BG.on||S.killed){if(!S.killed){BG.autoPaused=true;setKill(true);}return;}
+      BG.wasAuto=S.auto;if(!S.auto&&!SHOP.open&&!RIDE.on)setWander(true);BG.headless=true;last=performance.now();BG.last=0;BG.gN=0;BG.gMax=0;BG.saveT=0;BG.tl=0;},
+    show(){if(!BG.hidden)return;BG.hidden=false;dlog('→ foreground · ctx '+(A?A.ctx.state:'none'));
+      if(BG.headless){BG.headless=false;last=performance.now();if(!BG.wasAuto&&S.auto)setWander(false);}
+      if(BG.autoPaused){BG.autoPaused=false;if(S.killed)setKill(false);}
+      if(A&&!S.killed&&A.ctx.state!=='running')A.ctx.resume().catch(()=>{});},
+    // one background step, every 40 ms from native while hidden; saves the world every 60 s
+    tick(){if(!BG.headless)return;bgTick();const now=performance.now(),dt=BG.tl?Math.min(.25,(now-BG.tl)/1000):0;BG.tl=now;
+      BG.saveT=(BG.saveT||0)+dt;if(BG.saveT>=60){BG.saveT=0;try{ageSave();fogSave();}catch(e){}}},
+    play(){ensureAudio();if(PAUSE.open)closePause();if(S.killed)setKill(false);},
+    pause(){if(A&&!S.killed)setKill(true);},
+    toggle(){if(!A||S.killed)DriftApp.play();else DriftApp.pause();},
+    next(){ensureAudio();unison(1,'',false);},
+    prev(){ensureAudio();unison(-1,'',false);},
+    duck(on){if(!A)return;const g=A.duckG.gain,t=A.ctx.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(on?.3:1,t+.3);},
+    state(){return JSON.stringify({playing:!!A&&!S.killed,started:!!A,world:worldName||'',age:ageName()});},
+    back(){PAUSE.open?closePause():openPause();},
+    saveNow(){try{ageSave();fogSave();dsave();}catch(e){}},
+    log(t){dlog('NATIVE '+t);}};
+  // pause menu in the app: buffer setting and quit; background play has one simple on/off row
+  {const $=id=>document.getElementById(id);$('bufRow').hidden=false;$('quitRow').hidden=false;$('bgModeRow').hidden=true;
+    const lab=document.querySelector('#bgRow span');if(lab)lab.textContent='keep playing in background';
+    const bufUI=ms=>document.querySelectorAll('#bufRow [data-buf]').forEach(b=>b.classList.toggle('on',+b.dataset.buf===ms));
+    let ms=150;try{ms=+DriftHost.bufferMs()||150;}catch(e){}bufUI(ms);
+    document.querySelectorAll('#bufRow [data-buf]').forEach(b=>b.addEventListener('click',()=>{const v=+b.dataset.buf;try{DriftHost.setBufferMs(v);}catch(e){}bufUI(v);toast('SOUND BUFFER · '+b.textContent.toUpperCase()+' · NEXT START');}));
+    $('quitGo').addEventListener('click',()=>{DriftApp.saveNow();try{DriftHost.quit();}catch(e){}});}
+  try{DriftHost.ready();}catch(e){}
+}
 })();
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
