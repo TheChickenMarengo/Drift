@@ -167,6 +167,7 @@ body.tv::before,body.tv::after{display:none!important;}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <style id="consoleSkin">
+#pause .wsize[hidden]{display:none}
 /* ============ CONSOLE SKIN: a 70s synth panel. Light = cream panel with dark print; dark = black panel with gold print ============ */
 body{--cp-page:#d6cfbd;--cp-bg:#ece6d6;--cp-ink:#3a2a14;--cp-mute:#7a6a4e;--cp-line:#8a6a30;--cp-cap:#f6f1e4;--cp-capsh:#a89c80;--cp-capin:#d8d0bc;--cp-slot:#2a2218;--cp-val:#7a3a10;--cp-led:#ff3a1a;--cp-ledoff:#5a3a2a;--cp-well:#1a1612;}
 body.dark{--cp-page:#0b0a09;--cp-bg:#141210;--cp-ink:#e8b04a;--cp-mute:#b89a62;--cp-line:#c8963a;--cp-cap:#ece6d4;--cp-capsh:#8a8270;--cp-capin:#cfc8b2;--cp-slot:#050505;--cp-val:#f4d48a;--cp-led:#ff3a1a;--cp-ledoff:#3a1a10;--cp-well:#0a0908;}
@@ -611,7 +612,7 @@ html body.imm #immDpad .bpmBox i{display:none;}
   <div class="wsize" id="freshRow"><span>this world</span><button id="worldFresh">fresh start</button></div>
 </section>
 <section class="pSec"><h3>Play</h3><div class="pRow"><button class="pill" id="sleep">sleep</button></div>
-  <div class="wsize" id="bgRow"><span>keep playing in background · experimental, stutters on android</span><button data-bg="1">on</button><button data-bg="0">off</button></div><div class="wsize" id="bgModeRow"><span>background sound</span><button data-bgm="buffer">buffered</button><button data-bgm="stream">stream</button><button data-bgm="direct">direct</button></div><div class="wsize" id="tvRow"><span>tv view · full-screen world for casting</span><button id="tvGo">start</button></div></section>
+  <div class="wsize" id="bgRow"><span>keep playing in background · experimental, stutters on android</span><button data-bg="1">on</button><button data-bg="0">off</button></div><div class="wsize" id="bgModeRow"><span>background sound</span><button data-bgm="buffer">buffered</button><button data-bgm="stream">stream</button><button data-bgm="direct">direct</button></div><div class="wsize" id="bufRow" hidden><span>sound buffer</span><button data-buf="40">low lag</button><button data-buf="150">steady</button><button data-buf="250">extra steady</button></div><div class="wsize" id="tvRow"><span>tv view · full-screen world for casting</span><button id="tvGo">start</button></div><div class="wsize" id="quitRow" hidden><span>close drift</span><button id="quitGo">quit</button></div></section>
 <section class="pSec"><h3>Display</h3><div class="pRow"><button class="tb" id="fsBtn" aria-label="full screen">⛶ full screen</button><button class="tb" id="crtBtn" aria-label="CRT glass on or off">▢ crt glass</button><button class="tb" id="themeBtn" aria-label="dark or light skin">◐ dark</button></div></section>
 <details class="pSec" id="pHelp"><summary>How to play</summary>
   <div class="guide">
@@ -1873,14 +1874,15 @@ try{document.fonts&&document.fonts.ready.then(()=>setTimeout(schedFit,50));}catc
 setTimeout(schedFit,0);setTimeout(schedFit,400);
 // full screen button: in portrait it asks the browser for full screen and keeps the portrait layout
 const isPortrait=()=>window.innerHeight>window.innerWidth*.95;
-function browserFS(){const de=document.documentElement,fs=document.fullscreenElement||document.webkitFullscreenElement;try{if(fs){(document.exitFullscreen||document.webkitExitFullscreen).call(document);}else{const rq=de.requestFullscreen||de.webkitRequestFullscreen;if(rq){const pr=rq.call(de,{navigationUI:'hide'});if(pr&&pr.catch)pr.catch(()=>{});}else toast('IPHONE: SHARE · ADD TO HOME SCREEN FOR FULL SCREEN');}}catch(e){}}
+function browserFS(){if(NATIVE)return;// the app is already full screen
+const de=document.documentElement,fs=document.fullscreenElement||document.webkitFullscreenElement;try{if(fs){(document.exitFullscreen||document.webkitExitFullscreen).call(document);}else{const rq=de.requestFullscreen||de.webkitRequestFullscreen;if(rq){const pr=rq.call(de,{navigationUI:'hide'});if(pr&&pr.catch)pr.catch(()=>{});}else toast('IPHONE: SHARE · ADD TO HOME SCREEN FOR FULL SCREEN');}}catch(e){}}
 function immMove(el,to){if(!el)return;IMM.moved.push([el,el.parentNode,el.nextSibling]);to.appendChild(el);}
-function enterImm(auto){if(IMM.on)return;setTimeout(()=>{try{CON.p=null;document.getElementById('mF')._spec=null;const af=document.getElementById('arpF');if(af&&af._spec)buildFaders(af,af._spec);}catch(e){}},50);if(auto!==true)ensureAudio();IMM.on=true;view.style.width='';view.style.height='';IMM.fit=null;svWrap();document.body.classList.add('imm');const $=id=>document.getElementById(id);
+function enterImm(auto){if(IMM.on)return;if(NATIVE)try{DriftHost.orientation('landscape');}catch(e){}setTimeout(()=>{try{CON.p=null;document.getElementById('mF')._spec=null;const af=document.getElementById('arpF');if(af&&af._spec)buildFaders(af,af._spec);}catch(e){}},50);if(auto!==true)ensureAudio();IMM.on=true;view.style.width='';view.style.height='';IMM.fit=null;svWrap();document.body.classList.add('imm');const $=id=>document.getElementById(id);
   immMove($('cpParts'),$('immParts'));immMove($('cpVoice'),$('immVoice'));immMove(document.querySelector('.dpad'),$('immDpad'));immMove($('bpmBox'),$('immDpad'));immMove(document.querySelector('.cpRow'),$('immMaster'));immMove(document.querySelector('.pills'),$('immSmall'));immMove($('tpad'),$('immStick'));
   IMM.fit=null;setView(true);fitImm();setTimeout(()=>{window.dispatchEvent(new Event('resize'));IMM.fit=null;setView(true);fitImm();},60);
   if(IOS&&!STANDALONE&&!IMM.hinted){IMM.hinted=1;setTimeout(()=>toast('IPHONE: SHARE · ADD TO HOME SCREEN FOR TRUE FULL SCREEN'),900);}
   try{const de=document.documentElement,rq=de.requestFullscreen||de.webkitRequestFullscreen;if(rq){const pr=rq.call(de,{navigationUI:'hide'});if(pr&&pr.then)pr.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}).catch(()=>{});}}catch(e){}}
-function exitImm(keepFS){if(!IMM.on)return;setTimeout(()=>{try{CON.p=null;document.getElementById('mF')._spec=null;const af=document.getElementById('arpF');if(af&&af._spec)buildFaders(af,af._spec);}catch(e){}},50);IMM.on=false;document.body.classList.remove('imm');for(let i=IMM.moved.length-1;i>=0;i--){const [el,par,nx]=IMM.moved[i];par.insertBefore(el,nx&&nx.parentNode===par?nx:null);}IMM.moved=[];
+function exitImm(keepFS){if(!IMM.on)return;if(NATIVE&&!(typeof TV!=='undefined'&&TV.on))try{DriftHost.orientation('auto');}catch(e){}setTimeout(()=>{try{CON.p=null;document.getElementById('mF')._spec=null;const af=document.getElementById('arpF');if(af&&af._spec)buildFaders(af,af._spec);}catch(e){}},50);IMM.on=false;document.body.classList.remove('imm');for(let i=IMM.moved.length-1;i>=0;i--){const [el,par,nx]=IMM.moved[i];par.insertBefore(el,nx&&nx.parentNode===par?nx:null);}IMM.moved=[];
   setView(false);setTimeout(()=>{window.dispatchEvent(new Event('resize'));setView(false);schedFit();},60);setTimeout(schedFit,300);if(keepFS!==true){try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(document.webkitFullscreenElement)document.webkitExitFullscreen();}catch(e){}}}
 document.addEventListener('fullscreenchange',()=>{const f=!!document.fullscreenElement;if(!f&&IMM.fsWas&&IMM.on)exitImm();IMM.fsWas=f;});
 window.addEventListener('resize',()=>{if(IMM.on)setTimeout(()=>resize(),30);});
@@ -5096,12 +5098,12 @@ window.addEventListener('resize',resize);
 
 /* ---- TV VIEW: hide the console, fill the screen with the world, wander on, keep the screen awake. Tap for an EXIT button; Esc also exits. ---- */
 const TV={on:false,wasAuto:false,lock:null,hideT:0};
-function tvWake(){try{if(navigator.wakeLock&&TV.on)navigator.wakeLock.request('screen').then(l=>{TV.lock=l;}).catch(()=>{});}catch(e){}}
-function enterTV(){if(TV.on)return;ensureAudio();TV.on=true;TV.wasAuto=S.auto;if(!S.auto&&!SHOP.open&&!RIDE.on)setWander(true);document.body.classList.add('tv');
+function tvWake(){if(NATIVE)return;try{if(navigator.wakeLock&&TV.on)navigator.wakeLock.request('screen').then(l=>{TV.lock=l;}).catch(()=>{});}catch(e){}}
+function enterTV(){if(TV.on)return;if(NATIVE)try{DriftHost.orientation('landscape');DriftHost.keepScreenOn(true);}catch(e){}ensureAudio();TV.on=true;TV.wasAuto=S.auto;if(!S.auto&&!SHOP.open&&!RIDE.on)setWander(true);document.body.classList.add('tv');
   let b=document.getElementById('tvExit');if(!b){b=document.createElement('button');b.id='tvExit';b.textContent='EXIT TV';document.body.appendChild(b);b.addEventListener('click',e=>{e.stopPropagation();exitTV();});}
   try{const de=document.documentElement,rq=de.requestFullscreen||de.webkitRequestFullscreen;if(rq&&!document.fullscreenElement){const pr=rq.call(de,{navigationUI:'hide'});if(pr&&pr.then)pr.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}setTimeout(()=>window.dispatchEvent(new Event('resize')),300);}).catch(()=>{});}else{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}}catch(e){}
   setTimeout(()=>window.dispatchEvent(new Event('resize')),60);tvWake();toast('TV VIEW · TAP FOR EXIT');}
-function exitTV(){if(!TV.on)return;TV.on=false;document.body.classList.remove('tv');const b=document.getElementById('tvExit');if(b)b.classList.remove('show');if(!TV.wasAuto&&S.auto)setWander(false);
+function exitTV(){if(!TV.on)return;if(NATIVE)try{DriftHost.keepScreenOn(false);if(!IMM.on)DriftHost.orientation('auto');}catch(e){}TV.on=false;document.body.classList.remove('tv');const b=document.getElementById('tvExit');if(b)b.classList.remove('show');if(!TV.wasAuto&&S.auto)setWander(false);
   try{if(TV.lock)TV.lock.release();}catch(e){}TV.lock=null;
   if(!IMM.on){try{screen.orientation.unlock();}catch(e){}}
   if(!IMM.on){try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch(e){}}window.dispatchEvent(new Event('resize'));}
@@ -5329,7 +5331,7 @@ try{initSkin();}catch(e){console.error(e);}
 document.querySelectorAll('#bgModeRow [data-bgm]').forEach(b=>{if(b.dataset.bgm==='buffer'&&!bufOK())b.hidden=true;b.addEventListener('click',()=>{ensureAudio();setBgMode(b.dataset.bgm);});});
 document.getElementById('diagBtn').addEventListener('click',()=>{const p=document.getElementById('diagPre');diagShow(p.hidden);});
 document.getElementById('diagClr').addEventListener('click',()=>{DIAG.log=[];dsave();diagShow(true);});
-document.getElementById('diagCopy').addEventListener('click',()=>{const t='Drift v184 audio log\n'+navigator.userAgent+'\n'+DIAG.log.join('\n');const ok=()=>toast('LOG COPIED'),no=()=>{diagShow(true);const r=document.createRange();r.selectNodeContents(document.getElementById('diagPre'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r);toast('LOG SELECTED · COPY IT');};try{navigator.clipboard.writeText(t).then(ok,no);}catch(e){no();}});
+document.getElementById('diagCopy').addEventListener('click',()=>{const t='Drift v184 audio log\n'+navigator.userAgent+'\n'+DIAG.log.join('\n');if(NATIVE){try{DriftHost.shareLog(t);}catch(e){}return;}const ok=()=>toast('LOG COPIED'),no=()=>{diagShow(true);const r=document.createRange();r.selectNodeContents(document.getElementById('diagPre'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r);toast('LOG SELECTED · COPY IT');};try{navigator.clipboard.writeText(t).then(ok,no);}catch(e){no();}});
 document.getElementById('devWhale').addEventListener('click',()=>{ensureAudio();devWhale(false);});document.getElementById('devBlue').addEventListener('click',()=>{ensureAudio();devWhale(true);});
 document.getElementById('devQuake').addEventListener('click',()=>{ensureAudio();if(!DIS.cur)startQuake();});
 document.getElementById('octDn').addEventListener('click',()=>{ensureAudio();octStep(-1);});
@@ -5373,6 +5375,13 @@ if(NATIVE){
     back(){PAUSE.open?closePause():openPause();},
     saveNow(){try{ageSave();fogSave();dsave();}catch(e){}},
     log(t){dlog('NATIVE '+t);}};
+  // pause menu in the app: buffer setting and quit; background play has one simple on/off row
+  {const $=id=>document.getElementById(id);$('bufRow').hidden=false;$('quitRow').hidden=false;$('bgModeRow').hidden=true;
+    const lab=document.querySelector('#bgRow span');if(lab)lab.textContent='keep playing in background';
+    const bufUI=ms=>document.querySelectorAll('#bufRow [data-buf]').forEach(b=>b.classList.toggle('on',+b.dataset.buf===ms));
+    let ms=150;try{ms=+DriftHost.bufferMs()||150;}catch(e){}bufUI(ms);
+    document.querySelectorAll('#bufRow [data-buf]').forEach(b=>b.addEventListener('click',()=>{const v=+b.dataset.buf;try{DriftHost.setBufferMs(v);}catch(e){}bufUI(v);toast('SOUND BUFFER · '+b.textContent.toUpperCase()+' · NEXT START');}));
+    $('quitGo').addEventListener('click',()=>{DriftApp.saveNow();try{DriftHost.quit();}catch(e){}});}
   try{DriftHost.ready();}catch(e){}
 }
 })();
