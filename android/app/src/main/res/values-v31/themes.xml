@@ -1,0 +1,8 @@
+<resources>
+  <!-- Android 12+ system splash: the icon on the console's dark colour -->
+  <style name="Theme.Drift" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+    <item name="android:windowBackground">@color/drift_dark</item>
+    <item name="android:windowSplashScreenBackground">@color/drift_dark</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+  </style>
+</resources>

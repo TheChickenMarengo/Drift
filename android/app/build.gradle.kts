@@ -1,10 +1,28 @@
+import java.util.Properties
+
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 
 // app version follows the game: versionName "184", versionCode 184*10 + build (see Version.kt)
 val gameVersion = (findProperty("gameVersion") as String?)?.toInt() ?: 184
 val buildNo = (findProperty("buildNo") as String?)?.toInt() ?: 0
 
+// release signing: android/keystore.properties (never committed) names the upload key and its passwords
+val ksFile = rootProject.file("keystore.properties")
+val ks = Properties().apply { if (ksFile.exists()) ksFile.inputStream().use { load(it) } }
+
 android {
+  signingConfigs {
+    if (ksFile.exists()) create("release") {
+      storeFile = file(ks.getProperty("storeFile")); storePassword = ks.getProperty("storePassword")
+      keyAlias = ks.getProperty("keyAlias"); keyPassword = ks.getProperty("keyPassword")
+    }
+  }
+  buildTypes {
+    getByName("release") {
+      signingConfig = signingConfigs.findByName("release")
+      isMinifyEnabled = false
+    }
+  }
   namespace = "io.github.thechickenmarengo.drift"
   compileSdk = 36
   defaultConfig {
