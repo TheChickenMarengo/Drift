@@ -1,6 +1,6 @@
 # Drift for Android: native app design
 
-Date: 13 Dec 2026 · Game version at time of writing: v183 · Status: approved name/ID, design for review
+Date: 13 Dec 2026 · Game version at time of writing: v183 · Status: owner's questions answered; for owner approval
 
 ## 1. Intent
 
@@ -38,6 +38,7 @@ A throwaway test app (`/home/user/drift/android-spike`, package `app.drift.bgtes
 - Frame rate / smoothness work. It's real but separate; measure in the app after it's built and treat it as its own project.
 - Rewriting the game natively, or moving audio out of Web Audio.
 - iOS.
+- Moving worlds or settings from the web app into the app (the app starts fresh).
 - Publishing to Play in this project (the owner creates the developer account and listing; the build makes everything ready for that).
 - Changes to the game's look or layout (owner rule: no look changes without asking; full-screen layout changes only when asked).
 
@@ -83,6 +84,7 @@ Language Kotlin. One Activity and one foreground service.
   - `onStop`: call `DriftApp.hide()` and start the 40 ms tick from a main-thread Handler (as in the test). `onStart`: stop the tick, call `DriftApp.show()`.
   - Back: `DriftApp.back()` (predictive-back callback on Android 13+).
   - Orientation and keep-screen-on requests from the game set `requestedOrientation` and `FLAG_KEEP_SCREEN_ON`.
+  - **Swipe-away from recent apps ends the session**, like quit: `onTaskRemoved` in the service calls `DriftApp.saveNow()`, stops the service and clears the notification. Playback lives in the Activity's WebView, as in the test.
   - If the WebView's renderer process dies (`onRenderProcessGone`), recreate the WebView and reload rather than crash.
 - **Playback service** (`mediaPlayback` foreground service type): started when the game first starts sound (after WAKE UP), stopped on quit. Holds a partial wake lock while playing (released when paused). Owns the media session, the media-style notification and audio focus.
   - Notification: Drift icon, "Drift" + world · age, actions previous / play-pause / next, tap opens the app. Low-importance channel, no sound.
@@ -124,6 +126,8 @@ Language Kotlin. One Activity and one foreground service.
 - Native app around the game file, proven first with a test APK (done).
 - Name "Drift", ID `io.github.thechickenmarengo.drift`.
 - Background play and Play Store readiness are the reasons; the frame-rate feel is separate.
+- Swiping Drift away from recent apps stops it (no playback after swipe-away).
+- The app starts fresh: no carry-over of worlds or settings from the web app, so no export/import feature.
 
 ## 12. Calls made by Claude (owner can overrule)
 
