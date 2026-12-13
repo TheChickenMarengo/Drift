@@ -33,6 +33,10 @@ const cases={
    assert.deepStrictEqual(await last(t,'orientation'),['orientation','landscape']);
    await t.E("exitImm()");await t.page.waitForTimeout(800);
    assert.deepStrictEqual(await last(t,'orientation'),['orientation','auto']);assert.deepStrictEqual(t.errors,[]);}finally{await t.close();}},
+ async full_portrait(){const t=await open({host:H});try{
+   await t.page.click('#start');await t.page.evaluate(()=>document.getElementById('fsBtn').click());await t.page.waitForTimeout(800);
+   assert.deepStrictEqual(await last(t,'orientation'),['orientation','landscape'],'FULL in portrait asks for landscape');
+   assert.strictEqual(await t.E("IMM.on"),true,'full-screen layout on');}finally{await t.close();}},
  async web_rows(){const t=await open();try{
    assert.strictEqual(await rowHidden(t,'bufRow'),true);assert.strictEqual(await rowHidden(t,'quitRow'),true);
    assert.strictEqual(await rowHidden(t,'bgModeRow'),false);

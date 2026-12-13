@@ -51,6 +51,21 @@ const cases={
    assert.deepStrictEqual((await t.calls()).filter(x=>x[0]==='playing').pop(),['playing',false]);
    await t.page.click('#pResume');await t.page.waitForTimeout(200);
    assert.deepStrictEqual((await t.calls()).filter(x=>x[0]==='playing').pop(),['playing',true]);}finally{await t.close();}},
+ async play_after_paused_hide(){const t=await open({host:H});try{
+   await t.page.click('#start');await t.page.waitForTimeout(500);
+   await t.E("setKill(true)");await t.page.evaluate(()=>DriftApp.hide());
+   assert.notStrictEqual(await t.E("BG.headless"),true,'paused: not running headless yet');
+   await t.page.evaluate(()=>DriftApp.play());
+   assert.strictEqual(await t.E("S.killed"),false);assert.strictEqual(await t.E("BG.headless"),true,'lock-screen play while hidden runs the game headless');
+   const c0=await t.E("CLK.n");for(let i=0;i<25;i++){await t.page.evaluate(()=>DriftApp.tick());await t.page.waitForTimeout(40);}
+   assert.ok(await t.E("CLK.n")>c0,'beat clock advances from ticks');
+   await t.page.evaluate(()=>DriftApp.show());assert.strictEqual(await t.E("BG.headless"),false);}finally{await t.close();}},
+ async play_after_bg_off_hide(){const t=await open({host:H});try{
+   await t.page.click('#start');await t.page.waitForTimeout(500);
+   await t.page.evaluate(()=>localStorage.setItem('driftBgApp','0'));await t.E("BG.on=false");
+   await t.page.evaluate(()=>DriftApp.hide());assert.strictEqual(await t.E("S.killed"),true);
+   await t.page.evaluate(()=>DriftApp.play());assert.strictEqual(await t.E("BG.headless"),true,'explicit play while hidden runs headless');
+   await t.page.evaluate(()=>DriftApp.show());assert.strictEqual(await t.E("S.killed"),false,'still playing after return');}finally{await t.close();}},
  async meta(){const t=await open({host:H});try{
    await t.page.click('#start');await t.page.waitForTimeout(400);await t.E("goWorld('hooktest')");await t.page.waitForTimeout(1200);
    const age=await t.E("AGES[AGE.i].n.toLowerCase()");
