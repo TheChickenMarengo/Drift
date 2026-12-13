@@ -121,7 +121,14 @@ class MainActivity : ComponentActivity() {
         if (hidden) app("hide()")
     }
 
-    fun onGamePlaying(on: Boolean) = PlaybackService.onPlaying(this, on)
+    fun onGamePlaying(on: Boolean) {
+        PlaybackService.onPlaying(this, on)
+        // ask once for the notification (Android 13+); Drift plays either way
+        if (on && Build.VERSION.SDK_INT >= 33 && !Prefs.notifAsked(this)) {
+            Prefs.setNotifAsked(this)
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+    }
     fun onGameMeta(world: String, age: String) = PlaybackService.onMeta(this, world, age)
 
     fun shareText(text: String) {
