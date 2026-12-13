@@ -1,0 +1,13 @@
+# signing keys never go in this public repo
+*.jks
+*.keystore
+keystore.properties
+local.properties
+# the game is copied into the app at build time from game/index.html
+android/app/src/main/assets/index.html
+android/dist/
+android/.gradle/
+android/build/
+android/app/build/
+tests/out/
+node_modules/
