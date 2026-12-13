@@ -1876,7 +1876,7 @@ try{document.fonts&&document.fonts.ready.then(()=>setTimeout(schedFit,50));}catc
 setTimeout(schedFit,0);setTimeout(schedFit,400);
 // full screen button: in portrait it asks the browser for full screen and keeps the portrait layout
 const isPortrait=()=>window.innerHeight>window.innerWidth*.95;
-function browserFS(){if(NATIVE)return;// the app is already full screen
+function browserFS(){if(NATIVE){enterImm();return;}// the app is already full screen: FULL goes straight to the landscape layout
 const de=document.documentElement,fs=document.fullscreenElement||document.webkitFullscreenElement;try{if(fs){(document.exitFullscreen||document.webkitExitFullscreen).call(document);}else{const rq=de.requestFullscreen||de.webkitRequestFullscreen;if(rq){const pr=rq.call(de,{navigationUI:'hide'});if(pr&&pr.catch)pr.catch(()=>{});}else toast('IPHONE: SHARE · ADD TO HOME SCREEN FOR FULL SCREEN');}}catch(e){}}
 function immMove(el,to){if(!el)return;IMM.moved.push([el,el.parentNode,el.nextSibling]);to.appendChild(el);}
 function enterImm(auto){if(IMM.on)return;if(NATIVE)try{DriftHost.orientation('landscape');}catch(e){}setTimeout(()=>{try{CON.p=null;document.getElementById('mF')._spec=null;const af=document.getElementById('arpF');if(af&&af._spec)buildFaders(af,af._spec);}catch(e){}},50);if(auto!==true)ensureAudio();IMM.on=true;view.style.width='';view.style.height='';IMM.fit=null;svWrap();document.body.classList.add('imm');const $=id=>document.getElementById(id);
@@ -1899,7 +1899,7 @@ function initSkin(){let t=null;try{t=localStorage.getItem('driftTheme');}catch(e
 const IOS=/iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1&&/iPad|Macintosh/.test(navigator.userAgent)&&!/iPhone/.test(navigator.userAgent)&&false);
 const STANDALONE=!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches));
 if(STANDALONE)document.documentElement.classList.add('standalone');
-function standaloneOrient(){const fs=STANDALONE||!!(document.fullscreenElement||document.webkitFullscreenElement);if(!fs)return;const land=window.innerWidth>window.innerHeight;if(land&&!IMM.on&&IMM.auto!==false)enterImm(true);else if(!land&&IMM.on)exitImm(true);}
+function standaloneOrient(){if(NATIVE)return;const fs=STANDALONE||!!(document.fullscreenElement||document.webkitFullscreenElement);if(!fs)return;const land=window.innerWidth>window.innerHeight;if(land&&!IMM.on&&IMM.auto!==false)enterImm(true);else if(!land&&IMM.on)exitImm(true);}
 window.addEventListener('resize',()=>setTimeout(()=>{const was=IMM.on;standaloneOrient();if(!was&&IMM.on)IMM.autoIn=true;},120));
 /* ============================== PORTS & SHIPPING, AIRPORTS & AIR TRAFFIC ============================== */
 // coastal cities sometimes build a port; a ship or two works the lanes between ports and the open sea, honking as it comes and goes.
@@ -5355,11 +5355,13 @@ window.addEventListener('hashchange',()=>{const n=cleanName(decodeURIComponent((
 function hostMeta(){hostMeta.i=AGE.i;try{DriftHost.meta(worldName||'',AGES[AGE.i].n.toLowerCase());}catch(e){}}
 if(NATIVE){
   const ageName=()=>{try{return AGES[AGE.i].n.toLowerCase();}catch(e){return '';}};
+  // run the game from native ticks while the app is hidden (WANDER on, as in background play)
+  const headless=()=>{if(!A||BG.headless)return;BG.wasAuto=S.auto;if(!S.auto&&!SHOP.open&&!RIDE.on)setWander(true);BG.headless=true;last=performance.now();BG.last=0;BG.gN=0;BG.gMax=0;BG.saveT=0;BG.tl=0;};
   window.DriftApp={
     // the app went to the background: keep playing headless (native ticks us), or fade out and pause if background play is off
     hide(){if(BG.hidden)return;BG.hidden=true;dlog('→ background'+(BG.on?'':' (background play off)')+(S.killed?' (paused)':''));dsave();if(!A)return;
       if(!BG.on||S.killed){if(!S.killed){BG.autoPaused=true;setKill(true);}return;}
-      BG.wasAuto=S.auto;if(!S.auto&&!SHOP.open&&!RIDE.on)setWander(true);BG.headless=true;last=performance.now();BG.last=0;BG.gN=0;BG.gMax=0;BG.saveT=0;BG.tl=0;},
+      headless();},
     show(){if(!BG.hidden)return;BG.hidden=false;dlog('→ foreground · ctx '+(A?A.ctx.state:'none'));
       if(BG.headless){BG.headless=false;last=performance.now();if(!BG.wasAuto&&S.auto)setWander(false);}
       if(BG.autoPaused){BG.autoPaused=false;if(S.killed)setKill(false);}
@@ -5367,11 +5369,12 @@ if(NATIVE){
     // one background step, every 40 ms from native while hidden; saves the world every 60 s
     tick(){if(!BG.headless)return;bgTick();const now=performance.now(),dt=BG.tl?Math.min(.25,(now-BG.tl)/1000):0;BG.tl=now;
       BG.saveT=(BG.saveT||0)+dt;if(BG.saveT>=60){BG.saveT=0;try{ageSave();fogSave();}catch(e){}}},
-    play(){ensureAudio();if(PAUSE.open)closePause();if(S.killed)setKill(false);},
+    // play from the notification or lock screen: if the app is hidden, the game must run headless (the screen loop is stopped)
+    play(){ensureAudio();if(PAUSE.open)closePause();BG.autoPaused=false;if(S.killed)setKill(false);if(BG.hidden)headless();},
     pause(){if(A&&!S.killed)setKill(true);},
     toggle(){if(!A||S.killed)DriftApp.play();else DriftApp.pause();},
-    next(){ensureAudio();unison(1,'',false);},
-    prev(){ensureAudio();unison(-1,'',false);},
+    next(){ensureAudio();unison(1,'',false);if(BG.hidden&&!S.killed)headless();},
+    prev(){ensureAudio();unison(-1,'',false);if(BG.hidden&&!S.killed)headless();},
     duck(on){if(!A)return;const g=A.duckG.gain,t=A.ctx.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(on?.3:1,t+.3);},
     state(){return JSON.stringify({playing:!!A&&!S.killed,started:!!A,world:worldName||'',age:ageName()});},
     back(){PAUSE.open?closePause():openPause();},

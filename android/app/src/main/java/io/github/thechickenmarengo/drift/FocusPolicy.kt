@@ -25,4 +25,22 @@ class FocusPolicy {
 
     /** The player pressed play or pause themselves: forget any pending automatic resume. */
     fun userAction() { pausedByFocus = false }
+
+    private var expectAt = -1L
+
+    /** Focus handling just asked the game to pause or play; its answer should arrive within EXPECT_MS. */
+    fun expectGameChange(now: Long) { expectAt = now }
+
+    /**
+     * The game reports a pause/play. True if it's the answer to our own focus action; otherwise it was the player,
+     * so any pending automatic resume is forgotten. An expectation that got no answer expires.
+     */
+    fun gameChanged(now: Long): Boolean {
+        val ours = expectAt >= 0 && now - expectAt <= EXPECT_MS
+        expectAt = -1L
+        if (!ours) userAction()
+        return ours
+    }
+
+    companion object { const val EXPECT_MS = 2000L }
 }

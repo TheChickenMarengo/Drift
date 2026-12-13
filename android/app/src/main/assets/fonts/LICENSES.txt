@@ -1,0 +1,6 @@
+Fonts bundled with the Drift app (same files Google Fonts serves to the web version).
+All are licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+- Barlow Condensed (c) The Barlow Project Authors
+- IBM Plex Mono (c) IBM Corp.
+- Share Tech Mono (c) Carrois Apostrophe
+- Silkscreen (c) Jason Kottke

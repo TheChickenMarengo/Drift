@@ -41,3 +41,19 @@ class FocusPolicyTest {
         assertEquals(Action.NONE, f.onFocusChange(Change.GAIN, playing = true))
     }
 }
+
+class FocusExpectTest {
+    @Test fun gameChangeSoonAfterFocusActionIsFocusDriven() {
+        val f = FocusPolicy()
+        f.expectGameChange(now = 1000)
+        assertEquals(true, f.gameChanged(now = 1300))
+        assertEquals(false, f.gameChanged(now = 1400)) // used up
+    }
+    @Test fun expectationExpiresSoNextPauseCountsAsThePlayers() {
+        val f = FocusPolicy()
+        f.onFocusChange(Change.LOSS_TRANSIENT, playing = true)
+        f.expectGameChange(now = 0)        // the game was already paused: no change comes back
+        assertEquals(false, f.gameChanged(now = 5000)) // a pause 5 s later is the player's own
+        assertEquals(Action.NONE, f.onFocusChange(Change.GAIN, playing = false))
+    }
+}

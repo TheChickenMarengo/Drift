@@ -12,7 +12,10 @@ import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
 import android.os.PowerManager
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
@@ -30,7 +33,7 @@ class PlaybackService : Service() {
     companion object {
         private const val CHANNEL = "playback"
         private const val NOTE_ID = 1
-        private const val A_TOGGLE = "toggle"; private const val A_NEXT = "next"; private const val A_PREV = "prev"; private const val A_QUIT = "quit"
+        private const val A_TOGGLE = "toggle"; private const val A_NEXT = "next"; private const val A_PREV = "prev"; private const val A_QUIT = "quit"; private const val A_DISMISS = "dismiss"
         private var instance: PlaybackService? = null
         private var playing = false
         private var world = ""
@@ -47,6 +50,9 @@ class PlaybackService : Service() {
         fun onMeta(ctx: Context, w: String, a: String) { world = w; age = a; instance?.update(fromGame = false) }
 
         fun onQuit(ctx: Context) { ctx.stopService(Intent(ctx, PlaybackService::class.java)) }
+
+        /** Drift went on or off screen. */
+        fun onVisibility() { instance?.armIdleQuit() }
     }
 
     private lateinit var session: MediaSessionCompat
@@ -54,9 +60,11 @@ class PlaybackService : Service() {
     private var focusReq: AudioFocusRequest? = null
     private var hasFocus = false
     private val policy = FocusPolicy()
-    private var expectFocusChange = false
     private var wl: PowerManager.WakeLock? = null
     private var foreground = false
+    private val h = Handler(Looper.getMainLooper())
+    // left paused in the background for a while: save and close, so no paused notification lingers forever
+    private val idleQuit = Runnable { MainActivity.current?.finishSession() ?: stopSelf() }
     private var noisyOn = false
 
     private val noisy = object : BroadcastReceiver() {
@@ -74,8 +82,8 @@ class PlaybackService : Service() {
         if (change == FocusPolicy.Change.LOSS) hasFocus = false
         val act = MainActivity.current ?: return@OnAudioFocusChangeListener
         when (policy.onFocusChange(change, playing)) {
-            FocusPolicy.Action.PAUSE -> { expectFocusChange = true; act.appPause() }
-            FocusPolicy.Action.RESUME -> { expectFocusChange = true; act.appPlay() }
+            FocusPolicy.Action.PAUSE -> { policy.expectGameChange(SystemClock.elapsedRealtime()); act.appPause() }
+            FocusPolicy.Action.RESUME -> { policy.expectGameChange(SystemClock.elapsedRealtime()); act.appPlay() }
             FocusPolicy.Action.DUCK -> act.appDuck(true)
             FocusPolicy.Action.UNDUCK -> act.appDuck(false)
             FocusPolicy.Action.NONE -> {}
@@ -110,11 +118,14 @@ class PlaybackService : Service() {
     }
 
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
+        // a control pressed after Drift itself has gone: nothing to control
+        if (MainActivity.current == null) { stopSelf(); return START_NOT_STICKY }
         when (i?.action) {
             A_TOGGLE -> user { it.appToggle() }
             A_NEXT -> user { it.appNext() }
             A_PREV -> user { it.appPrev() }
             A_QUIT -> MainActivity.current?.finishSession() ?: stopSelf()
+            A_DISMISS -> if (SessionRules.quitOnDismiss(MainActivity.current?.appVisible == true)) MainActivity.current?.finishSession()
         }
         return START_NOT_STICKY
     }
@@ -128,18 +139,19 @@ class PlaybackService : Service() {
     override fun onDestroy() {
         instance = null
         playing = false
+        h.removeCallbacks(idleQuit)
         abandonFocus()
         setNoisy(false)
         wl?.release()
         session.isActive = false
         session.release()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        getSystemService(NotificationManager::class.java).cancel(NOTE_ID)
         super.onDestroy()
     }
 
     fun update(fromGame: Boolean) {
-        val byFocus = fromGame && expectFocusChange
-        if (fromGame) { if (byFocus) expectFocusChange = false else policy.userAction() }
+        val byFocus = fromGame && policy.gameChanged(SystemClock.elapsedRealtime())
         if (playing) { requestFocus(); wl?.acquire(); setNoisy(true) } else { wl?.release(); setNoisy(false) }
         // a pause the player chose gives the audio back; a pause caused by a call keeps the claim so Android tells us when to resume
         if (!playing && fromGame && !byFocus) abandonFocus()
@@ -151,9 +163,15 @@ class PlaybackService : Service() {
                 PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or PlaybackStateCompat.ACTION_STOP)
             .setState(if (playing) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 1f)
             .build())
-        if (playing) goForeground()
-        else if (foreground) { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH); foreground = false }
+        // stays in the foreground while paused too, so the lock-screen player keeps working (closes itself after IDLE_QUIT_MS hidden)
+        goForeground()
         getSystemService(NotificationManager::class.java).notify(NOTE_ID, build())
+        armIdleQuit()
+    }
+
+    fun armIdleQuit() {
+        h.removeCallbacks(idleQuit)
+        if (SessionRules.idleQuitArmed(playing, MainActivity.current?.appVisible == true)) h.postDelayed(idleQuit, SessionRules.IDLE_QUIT_MS)
     }
 
     private fun goForeground() {
@@ -179,7 +197,7 @@ class PlaybackService : Service() {
         .setContentTitle("Drift")
         .setContentText(subtitle())
         .setContentIntent(openApp())
-        .setDeleteIntent(action(A_QUIT, 5))
+        .setDeleteIntent(action(A_DISMISS, 5))
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         .setOnlyAlertOnce(true)
         .setOngoing(playing)

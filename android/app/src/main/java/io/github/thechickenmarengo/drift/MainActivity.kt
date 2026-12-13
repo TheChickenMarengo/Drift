@@ -12,6 +12,7 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.net.toUri
@@ -41,6 +42,9 @@ class MainActivity : ComponentActivity() {
     private val queue = ArrayList<String>()
     private var hidden = false
     private var finishing = false
+
+    /** True while Drift is on screen (for the playback service). */
+    val appVisible: Boolean get() = !hidden
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -95,7 +99,7 @@ class MainActivity : ComponentActivity() {
         val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
         web.webViewClient = object : WebViewClientCompat() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                loader.shouldInterceptRequest(request.url)
+                loader.shouldInterceptRequest(request.url) ?: bundledFont(request.url.toString())
 
             @Deprecated("API < 21 path")
             override fun shouldInterceptRequest(view: WebView, url: String): WebResourceResponse? =
@@ -106,11 +110,24 @@ class MainActivity : ComponentActivity() {
                 if (view !== web) return true
                 (view.parent as? android.view.ViewGroup)?.removeView(view)
                 view.destroy()
+                // the new page starts silent and not in TV/full view: reset what the old one had asked for
+                PlaybackService.onPlaying(this@MainActivity, false)
+                setKeepScreenOn(false)
+                setGameOrientation("auto")
                 createWebView()
                 return true
             }
         }
         web.loadUrl(URL)
+    }
+
+    /** Google Fonts requests are answered from the copies bundled in assets/fonts (the app has no internet). */
+    private fun bundledFont(url: String): WebResourceResponse? {
+        val path = FontMap.local(url) ?: return null
+        val mime = if (path.endsWith(".css")) "text/css" else if (path.endsWith(".woff2")) "font/woff2" else "font/ttf"
+        return try {
+            WebResourceResponse(mime, if (mime == "text/css") "utf-8" else null, 200, "OK", mapOf("Access-Control-Allow-Origin" to "*"), assets.open(path))
+        } catch (e: java.io.IOException) { null }
     }
 
     fun onGameReady() {
@@ -126,6 +143,7 @@ class MainActivity : ComponentActivity() {
         // ask once for the notification (Android 13+); Drift plays either way
         if (on && Build.VERSION.SDK_INT >= 33 && !Prefs.notifAsked(this)) {
             Prefs.setNotifAsked(this)
+            Toast.makeText(this, "Drift shows a notification so you can pause and change chords from the lock screen", Toast.LENGTH_LONG).show()
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         }
     }
@@ -158,6 +176,7 @@ class MainActivity : ComponentActivity() {
         hidden = true
         app("hide()")
         h.post(ticker)
+        PlaybackService.onVisibility()
     }
 
     override fun onStart() {
@@ -166,11 +185,14 @@ class MainActivity : ComponentActivity() {
         hidden = false
         h.removeCallbacks(ticker)
         app("show()")
+        PlaybackService.onVisibility()
     }
 
     override fun onDestroy() {
         h.removeCallbacksAndMessages(null)
         if (ref.get() === this) ref = WeakReference(null)
+        // the sound dies with this WebView: end the session so no dead notification, wake lock or audio focus is left behind
+        if (!isChangingConfigurations) PlaybackService.onQuit(this)
         web.destroy()
         super.onDestroy()
     }
