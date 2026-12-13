@@ -1,6 +1,6 @@
 # Drift for Android: native app design
 
-Date: 13 Dec 2026 · Game version at time of writing: v183 · Status: owner's questions answered; for owner approval
+Date: 13 Dec 2026 · Game version at time of writing: v183 · Status: approved by the owner (13 Dec 2026)
 
 ## 1. Intent
 
@@ -25,7 +25,7 @@ A throwaway test app (`/home/user/drift/android-spike`, package `app.drift.bgtes
 ## 3. Goals
 
 - G1. An Android app, name **Drift**, application ID **`io.github.thechickenmarengo.drift`** (approved by the owner; permanent once on Play).
-- G2. Sound keeps playing at full speed when the app is hidden or the screen is locked, as in the test, until the player pauses or quits.
+- G2. Sound keeps playing at full speed when the app is hidden or the screen is locked, as in the test, until the player pauses or quits. The player can switch this off in the pause menu (on by default in the app).
 - G3. Media controls outside the app: a media-style notification and lock-screen player with play/pause, next chord and previous chord (same meaning as the web app's Media Session: `unison(+1/-1,'',false)`), and the world name and age as the track text.
 - G4. Behaves like a well-mannered audio app: pauses when another app takes audio focus (calls, music, navigation prompts that request exclusive focus), lowers volume for short "duck" requests, resumes after a transient loss if it was playing, and pauses when headphones are unplugged.
 - G5. A pause-menu setting for the audio buffer, "low lag / steady / extra steady" (about 40 / 150 / 250 ms), default **steady (150 ms)**, applied on the next launch. Only shown in the app.
@@ -71,7 +71,7 @@ All app behaviour sits behind a check for the native host, so the web app is unt
   - `quit()`: from a new "quit" row in the pause menu (app only).
   - `bufferMs()`: returns the buffer setting in ms (40 / 150 / 250).
 - **Audio buffer.** In `initAudio`, when `NATIVE`, create the AudioContext with `latencyHint: DriftHost.bufferMs()/1000` (fall back to `'playback'` if refused). The web keeps `'playback'`.
-- **Background play in the app.** When `NATIVE`: background play is always on; the pause menu's "keep playing in background" and "background sound (buffered / stream / direct)" rows are hidden; no `<audio>` channel element, MediaRecorder or silent loop is created; the in-page Media Session is not used (native owns the media session). Hidden-time behaviour otherwise matches today's background mode (game logic runs headless, WANDER switches on if not already, saves deferred as now).
+- **Background play in the app.** When `NATIVE`: the pause menu keeps its "keep playing in background" on/off row (owner's request), **default on in the app**, stored under its own key `driftBgApp` so the web app's setting (`driftBg2`, default off) is unaffected; its "experimental, stutters on android" note is not shown in the app. Off: hiding fades out and pauses as the web app does today, native sends no ticks, and play resumes on return; the notification stays, showing paused. The "background sound (buffered / stream / direct)" row is hidden; no `<audio>` channel element, MediaRecorder or silent loop is created; the in-page Media Session is not used (native owns the media session). Hidden-time behaviour otherwise matches today's background mode (game logic runs headless, WANDER switches on if not already, saves deferred as now).
 - **Buffer setting row** in the pause menu Play section, app only: "sound buffer · low lag · steady · extra steady", with a note "applies next time Drift starts". Stored natively (SharedPreferences) through `DriftHost`.
 - **Saving while hidden** (app only): the world's age and fog are today saved only when the page goes hidden or away, so hours of background ageing would be lost if Android kills the app. In the app the game also saves every 60 s while hidden (`ageSave`, `fogSave`), and on `DriftApp.saveNow()`, which native calls on quit and when the task is removed.
 - **Audio log** keeps working; lines from the native side are written with a `NATIVE` prefix through a `DriftApp.log(text)` call or a `DriftHost` relay. The once-per-5-seconds hidden audio-clock check stays.
@@ -127,6 +127,7 @@ Language Kotlin. One Activity and one foreground service.
 - Name "Drift", ID `io.github.thechickenmarengo.drift`.
 - Background play and Play Store readiness are the reasons; the frame-rate feel is separate.
 - Swiping Drift away from recent apps stops it (no playback after swipe-away).
+- The pause menu keeps the option to switch background play off (on by default in the app).
 - The app starts fresh: no carry-over of worlds or settings from the web app, so no export/import feature.
 
 ## 12. Calls made by Claude (owner can overrule)
